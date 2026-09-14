@@ -1,0 +1,47 @@
+# Stage 1: Build gpukallisto inside an NVIDIA development environment (CUDA 12.6.0 for CCCL 3.0+)
+FROM nvidia/cuda:12.6.0-devel-ubuntu22.04 AS builder
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y \
+    build-essential zlib1g-dev libhdf5-dev git \
+    python3-pip wget libnvcomp5-dev-cuda-12 libnvcomp5-cuda-12 && \
+    rm -rf /var/lib/apt/lists/*
+
+# Upgrade CCCL to latest (3.0+) since cuCollections requires it, and CUDA 12.6 might not have it yet
+RUN git clone --depth 1 https://github.com/NVIDIA/cccl.git /tmp/cccl && \
+    cp -r /tmp/cccl/cub/cub /usr/local/cuda/include/ && \
+    cp -r /tmp/cccl/libcudacxx/include/* /usr/local/cuda/include/ && \
+    cp -r /tmp/cccl/thrust/thrust /usr/local/cuda/include/ && \
+    rm -rf /tmp/cccl && \
+    pip3 install "cmake<4.0.0"
+
+# Clone and build Kallisto GPU branch (Bypass broken find_package and inject imported target)
+RUN git clone -b gpu --single-branch --recursive https://github.com/pachterlab/kallisto.git /opt/kallisto_gpu && \
+    sed -i '1s/^/#include <thrust\/distance.h>\n/' /opt/kallisto_gpu/src/*.cu && \
+    sed -i 's/find_package(nvcomp REQUIRED)//g' /opt/kallisto_gpu/src/CMakeLists.txt && \
+    sed -i 's|${CMAKE_CURRENT_SOURCE_DIR}/../ext/htslib/libhts.a||g' /opt/kallisto_gpu/src/CMakeLists.txt && \
+    echo 'add_library(nvcomp::nvcomp SHARED IMPORTED)' >> /opt/kallisto_gpu/src/CMakeLists.txt && \
+    echo 'set_target_properties(nvcomp::nvcomp PROPERTIES IMPORTED_LOCATION "/usr/lib/x86_64-linux-gnu/nvcomp/12/libnvcomp.so" INTERFACE_INCLUDE_DIRECTORIES "/usr/include/nvcomp_12")' >> /opt/kallisto_gpu/src/CMakeLists.txt && \
+    cd /opt/kallisto_gpu && \
+    mkdir build && cd build && \
+    cmake .. -DCMAKE_CUDA_ARCHITECTURES="75;80;86;89" && make -j15
+
+# Stage 2: Inject the binary and libraries into the existing human_macrophage image!
+FROM human_macrophage:latest
+
+USER root
+
+# Copy the compiled gpukallisto binary
+COPY --from=builder /opt/kallisto_gpu/build/src/gpukallisto /usr/local/bin/
+
+# Copy the installed nvcomp shared libraries
+COPY --from=builder /usr/lib/x86_64-linux-gnu/nvcomp/12/libnvcomp*.so* /usr/local/lib/
+
+# Copy the CUDA runtime library (since this image isn't nvidia-based)
+COPY --from=builder /usr/local/cuda/lib64/libcudart.so* /usr/local/lib/
+
+# Update library cache so gpukallisto can find libnvcomp and libcudart
+RUN ldconfig
+
+# Override the entrypoint of the base image so nextflow can execute commands
+ENTRYPOINT []

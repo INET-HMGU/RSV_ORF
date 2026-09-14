@@ -1,0 +1,27 @@
+services:
+  rsv:
+    build:
+      context: .
+      dockerfile: Dockerfile.gpu
+    image: rsv_gpu:latest
+    container_name: rsv
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    volumes:
+      # RSV project (this folder → /project, so scripts run as: bash scripts/01_qc.sh)
+      - .:/project
+      # RSV raw data and intermediates (HDD)
+      - /mnt/HDD4TB/Projects/RSV:/rsv_data
+      # Shared references from Human macrophage project (same mount names as macrophage scripts expect)
+      - /mnt/HDD4TB/Projects/Human_macrophage/results:/intermediates
+      - /mnt/HDD4TB/Projects/Human_macrophage/data:/data
+      - /mnt/HDD4TB/Projects/Human_macrophage/reference:/reference
+    entrypoint: ""
+    working_dir: /project
+    stdin_open: true
+    tty: true

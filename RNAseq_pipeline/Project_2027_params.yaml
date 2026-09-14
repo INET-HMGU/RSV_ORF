@@ -1,0 +1,10 @@
+skip_upstream: false
+fastq_dir: "/mnt/HDD4TB/Projects/RSV/Project_2027_Eckstein_Feest_Christoph/mergedfastq"
+out_dir: "/home/lincw/gdrive/01_Going_Projects/RSV/results/Project_2027"
+trimmed_dir: "/mnt/HDD4TB/Projects/RSV/Project_2027_trimmed_reads"
+kallisto_index: "/mnt/HDD4TB/Projects/RSV/results/03_kallisto_index/homo_sapiens.GRCh38.cdna.all_rsv_gfp.idx"
+gtf_file: "/mnt/HDD4TB/Projects/Human_macrophage/data/reference/Homo_sapiens.GRCh38.115.gtf.gz"
+meta_file: "/home/lincw/gdrive/01_Going_Projects/RSV/RSV_transcriptomics_Project_2027_samples.csv"
+orf_csv: "/home/lincw/gdrive/01_Going_Projects/RSV/data/RSV_ORFeome_unique_AA.csv"
+threads: 15
+bootstraps: 0
